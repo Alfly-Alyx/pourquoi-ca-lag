@@ -658,6 +658,8 @@ namespace DetecteurLags
         readonly HashSet<string> _ouverts = new HashSet<string>();   // générations dépliées (« c3 », « g2 »…)
         readonly List<KeyValuePair<Rectangle, string>> _zones = new List<KeyValuePair<Rectangle, string>>();
         string _survol;
+        readonly List<KeyValuePair<Rectangle, string>> _bulles = new List<KeyValuePair<Rectangle, string>>();   // texte complet des jeux, au survol
+        string _bulle;
         const string ColCpu = "PROCESSEUR : VITESSE D'UN CŒUR (TURBO MAX)", ColGpu = "GPU : TFLOPS FP32 DE LA FICHE";
         bool AEquiv => _sp.EquivCpu.Count > 0 || _sp.EquivGpu.Count > 0;
         bool DeuxCol => Tw >= S(600) && _sp.EquivCpu.Count > 0 && _sp.EquivGpu.Count > 0;
@@ -678,6 +680,8 @@ namespace DetecteurLags
             base.OnMouseMove(e);
             string k = Zone(e.Location);
             Cursor = k != null ? Cursors.Hand : Cursors.Default;
+            string b = null; foreach (var z in _bulles) if (z.Key.Contains(e.Location)) b = z.Value;
+            if (b != _bulle) { _bulle = b; Theme.Bulle.SetToolTip(this, b ?? ""); }
             if (k != _survol) { _survol = k; Invalidate(); }
         }
 
@@ -698,11 +702,13 @@ namespace DetecteurLags
         }
 
         static int H(string t, Font f, int w) => string.IsNullOrEmpty(t) ? 0 : TextRenderer.MeasureText(t, f, new Size(w, 10000), TextFormatFlags.WordBreak).Height;
-        string Titre => "Pour jouer comme cette partie" + (_sp.Fps.HasValue ? " : " + _sp.Fps.Value.ToString("0", Outils.Fr) + " FPS, mêmes réglages" : ", mêmes réglages");
+        string Titre => _sp.Titre ?? "Pour jouer comme cette partie" + (_sp.Fps.HasValue ? " : " + _sp.Fps.Value.ToString("0", Outils.Fr) + " FPS, mêmes réglages" : ", mêmes réglages");
+        bool AvecSource => _sp.Lignes.Any(l => !string.IsNullOrEmpty(l.Source));   // configuration cumulée : colonne « exigé par »
         string Precisions => string.Join("\n", _sp.Precisions);
         int Tw => Width - 2 * P;
-        int XCePc => P + (int)(Tw * 0.44);
-        int XBesoin => P + (int)(Tw * 0.68);
+        int XCePc => P + (int)(Tw * (AvecSource ? 0.30 : 0.44));
+        int XBesoin => P + (int)(Tw * (AvecSource ? 0.50 : 0.68));
+        int XSource => P + (int)(Tw * 0.75);
 
         public void Ajuster(int largeur)
         {
@@ -722,7 +728,7 @@ namespace DetecteurLags
             }
             int y = P, h;
             h = H("X", FEtiq, Tw);
-            TextRenderer.DrawText(g, "CONFIGURATION NÉCESSAIRE POUR CE JEU" + (string.IsNullOrEmpty(_jeu) ? "" : "  ·  " + _jeu.ToUpperInvariant()), FEtiq, new Rectangle(P, y, Tw, h), Theme.Texte3, TextFormatFlags.EndEllipsis);
+            TextRenderer.DrawText(g, (_sp.Etiquette ?? "CONFIGURATION NÉCESSAIRE POUR CE JEU") + (string.IsNullOrEmpty(_jeu) ? "" : "  ·  " + _jeu.ToUpperInvariant()), FEtiq, new Rectangle(P, y, Tw, h), Theme.Texte3, TextFormatFlags.EndEllipsis);
             y += h + S(4);
             h = H(Titre, FTitre, Tw);
             TextRenderer.DrawText(g, Titre, FTitre, new Rectangle(P, y, Tw, h), Theme.Texte, TextFormatFlags.WordBreak);
@@ -730,8 +736,10 @@ namespace DetecteurLags
             // En-têtes de colonnes
             h = H("X", FEtiq, Tw);
             TextRenderer.DrawText(g, "CE PC", FEtiq, new Point(XCePc, y), Theme.Texte3);
-            TextRenderer.DrawText(g, "NÉCESSAIRE", FEtiq, new Point(XBesoin, y), Theme.Texte3);
+            TextRenderer.DrawText(g, _sp.ColonneBesoin ?? "NÉCESSAIRE", FEtiq, new Rectangle(XBesoin, y, (AvecSource ? XSource : Width - P) - XBesoin - S(8), h), Theme.Texte3, TextFormatFlags.EndEllipsis);
+            if (AvecSource) TextRenderer.DrawText(g, "EXIGÉ PAR", FEtiq, new Point(XSource, y), Theme.Texte3);
             y += h + S(6);
+            _bulles.Clear();
             foreach (var l in _sp.Lignes)
             {
                 using (var pen = new Pen(Theme.Bordure)) g.DrawLine(pen, P, y, Width - P, y);
@@ -749,7 +757,12 @@ namespace DetecteurLags
                     using (var b = new SolidBrush(pc)) g.FillEllipse(b, RectangleF.Inflate(rc, -Sf(5), -Sf(5)));
                     xb += S(24);
                 }
-                TextRenderer.DrawText(g, l.Partie, FBesoin, new Rectangle(xb, y, Width - P - xb, HL), c, fl);
+                TextRenderer.DrawText(g, l.Partie, FBesoin, new Rectangle(xb, y, (AvecSource ? XSource - S(8) : Width - P) - xb, HL), c, fl);
+                if (AvecSource && !string.IsNullOrEmpty(l.Source))
+                {
+                    TextRenderer.DrawText(g, l.Source, FNom, new Rectangle(XSource, y, Width - P - XSource, HL), Theme.Texte2, fl);
+                    _bulles.Add(new KeyValuePair<Rectangle, string>(new Rectangle(XSource, y, Width - P - XSource, HL), l.Source));
+                }
                 y += HL;
             }
             using (var pen = new Pen(Theme.Bordure)) g.DrawLine(pen, P, y, Width - P, y);

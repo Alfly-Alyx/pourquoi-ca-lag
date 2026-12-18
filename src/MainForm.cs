@@ -33,7 +33,7 @@ namespace DetecteurLags
         readonly string _racine = AppDomain.CurrentDomain.BaseDirectory;
         string Sessions => Path.Combine(Outils.DossierDonnees, "sessions");
 
-        BoutonRond btnStart, btnOuvrir, btnRapport, btnExport;
+        BoutonRond btnStart, btnOuvrir, btnRapport, btnExport, btnSetup;
         Selecteur selJeu, selTouche;
         Statut lblEtat;
         Compteurs _compteurs;
@@ -92,8 +92,9 @@ namespace DetecteurLags
             btnOuvrir = BoutonAction("Parties…", "Réafficher le verdict d'une partie passée", (s, e) => OuvrirSession());
             btnRapport = BoutonAction("Rapport", "Ouvrir le rapport détaillé de la partie (toutes les mesures)", (s, e) => { try { if (_rapport != null && File.Exists(_rapport)) Process.Start("notepad.exe", "\"" + _rapport + "\""); } catch { } });
             btnExport = BoutonAction("Exporter constat", "Enregistrer où vous voulez le constat de la partie (toutes les mesures et le verdict), par exemple pour le donner à une IA qui refera l'analyse et dira si le verdict est juste", (s, e) => VerifierVerdict());
+            btnSetup = BoutonAction("Mon setup idéal", "La configuration qui fait tourner toutes vos parties, sur tous vos jeux : pour chaque pièce, la valeur la plus exigeante et le jeu qui l'exige", (s, e) => AfficherSetup());
             btnRapport.Enabled = btnExport.Enabled = false;
-            actions.Controls.AddRange(new Control[] { btnOuvrir, btnRapport, btnExport });
+            actions.Controls.AddRange(new Control[] { btnSetup, btnOuvrir, btnRapport, btnExport });
             entete.Controls.Add(actions);
             entete.Layout += (s, e) => actions.Location = new Point(entete.ClientSize.Width - actions.Width - S(20), (entete.ClientSize.Height - actions.Height) / 2);
 
@@ -342,7 +343,7 @@ namespace DetecteurLags
         {
             _enCours = true;
             btnStart.Text = "Arrêter"; btnStart.Icone = IconeBouton.Arret; btnStart.Accent = Theme.Rouge; btnStart.Invalidate();
-            selJeu.Enabled = selTouche.Enabled = btnOuvrir.Enabled = btnRapport.Enabled = btnExport.Enabled = false;
+            selJeu.Enabled = selTouche.Enabled = btnOuvrir.Enabled = btnRapport.Enabled = btnExport.Enabled = btnSetup.Enabled = false;
             Remplir(_compteurs = new Compteurs { Touche = _touche });
             AfficherEnCours();
             _timerAnim.Start();
@@ -481,6 +482,8 @@ namespace DetecteurLags
                         if (!double.IsNaN(_pm.Decalage) && _pm.Decalage != 0) { session.DecalageFrames = _pm.Decalage; try { session.EcrireInfo(); } catch { } }
                     }
                     res = Analyse.Analyser(session);
+                    // la configuration cumulée suit chaque nouvelle partie
+                    try { EcrireSetup(Analyse.CalculerCumul(Analyse.ChargerBesoins(Sessions, false))); } catch { }
                 }
             }
             catch (Exception ex) { res = new Resultat { Texte = "Erreur pendant l'analyse : " + ex }; }
@@ -493,7 +496,7 @@ namespace DetecteurLags
             _enCours = false;
             _timerAnim.Stop();
             btnStart.Enabled = true; btnStart.Text = "Démarrer"; btnStart.Icone = IconeBouton.Lecture; btnStart.Accent = Theme.Vert; btnStart.Invalidate();
-            selJeu.Enabled = selTouche.Enabled = btnOuvrir.Enabled = true;
+            selJeu.Enabled = selTouche.Enabled = btnOuvrir.Enabled = btnSetup.Enabled = true;
             MajPresentMon();
             if (res != null) AfficherResultat(res, null);
             else Accueil();
@@ -527,6 +530,41 @@ namespace DetecteurLags
                 catch (Exception ex) { MessageBox.Show(this, ex.Message, "Ouvrir une session", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
                 finally { Cursor = Cursors.Default; }
             }
+        }
+
+        // ------------------------------------------------------------------ mon setup idéal
+        // Écran à part : la configuration qui couvre toutes les parties enregistrées, sur tous les jeux
+        void AfficherSetup()
+        {
+            Specs sp;
+            try
+            {
+                Cursor = Cursors.WaitCursor;
+                Etat("Calcul de la configuration sur toutes vos parties…", CBleu);
+                Application.DoEvents();
+                sp = Analyse.CalculerCumul(Analyse.ChargerBesoins(Sessions, true));   // parties d'avant cette version : analysées une fois
+                EcrireSetup(sp);
+            }
+            catch (Exception ex) { Etat("Impossible de calculer la configuration : " + ex.Message, CRouge); return; }
+            finally { Cursor = Cursors.Default; }
+            _timerAnim.Stop();
+            bool manque = sp.Lignes.Any(l => l.PartieOk == false);
+            bandeau.Afficher(sp.Lignes.Count == 0 ? Humeur.Neutre : manque ? Humeur.Info : Humeur.Bien,
+                sp.Lignes.Count == 0 ? "Pas encore de partie" : manque ? "Ce PC ne couvre pas encore toutes vos parties" : "Ce PC couvre toutes vos parties",
+                sp.Titre, "MON SETUP IDÉAL");
+            Remplir(new TableSpecs(sp, null));
+            _rapport = File.Exists(FichierSetup) ? FichierSetup : null;
+            btnRapport.Enabled = _rapport != null;
+            _export = null; btnExport.Enabled = false;
+            Etat("Configuration calculée sur toutes vos parties. Démarrer une partie la met à jour.", Theme.Texte3);
+        }
+
+        string FichierSetup => Path.Combine(Sessions, "setup-ideal.txt");
+
+        void EcrireSetup(Specs sp)
+        {
+            Directory.CreateDirectory(Sessions);
+            File.WriteAllLines(FichierSetup, Analyse.TexteCumul(sp), new UTF8Encoding(true));
         }
 
         void SurveillerTouche()

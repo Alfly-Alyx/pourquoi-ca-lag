@@ -579,6 +579,7 @@ namespace DetecteurLags
                 res.Specs = CalculerSpecs(s, echs, chargements);
             }
             catch { res.Specs = null; }
+            try { EcrireBesoin(s, res.Specs); } catch { }
             var D = new StringBuilder();
             D.AppendLine();
             D.AppendLine("=== DIAGNOSTIC ===");
