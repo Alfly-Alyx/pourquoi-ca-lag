@@ -1,5 +1,6 @@
-using System;
+﻿using System;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Windows.Forms;
 
@@ -8,8 +9,9 @@ namespace DetecteurLags
     static class Program
     {
         [STAThread]
-        static void Main()
+        static void Main(string[] args)
         {
+            bool apresMaj = args.Any(a => a == MiseAJour.ArgApresMaj);
             System.Globalization.CultureInfo.DefaultThreadCurrentCulture = Outils.Fr;
             Thread.CurrentThread.CurrentCulture = Outils.Fr;
             Application.EnableVisualStyles();
@@ -19,12 +21,19 @@ namespace DetecteurLags
             AppDomain.CurrentDomain.UnhandledException += (s, e) => { try { Outils.ArreterTraces(); } catch { } Erreur(e.ExceptionObject as Exception); };   // erreur fatale : le logiciel va se fermer
             using (var m = new Mutex(true, "DetecteurLags_instance_unique", out bool nouveau))
             {
+                // Relancé par une mise à jour : attendre que l'ancienne version ait fini de se fermer
+                if (!nouveau && apresMaj)
+                {
+                    try { nouveau = m.WaitOne(20000); } catch (AbandonedMutexException) { nouveau = true; }
+                }
                 if (!nouveau) { MessageBox.Show("Pourquoi ça lag est déjà ouvert.", "Pourquoi ça lag"); return; }
                 Outils.ArreterTraces();   // restes d'une session arrêtée de force
                 AppDomain.CurrentDomain.ProcessExit += (s, e) => Outils.ArreterTraces();
-                Application.Run(new MainForm());
+                MiseAJour.Nettoyer();
+                Application.Run(new MainForm(apresMaj));
                 Outils.ArreterTraces();
             }
+            MiseAJour.Relancer();   // après une mise à jour, une fois l'instance unique libérée
         }
 
         static void Erreur(Exception ex)

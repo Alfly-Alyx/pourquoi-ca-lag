@@ -8,7 +8,7 @@
     <RootNamespace>DetecteurLags</RootNamespace>
     <ApplicationIcon>icone.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.12.0</Version>
+    <Version>1.13.0</Version>
     <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
     <Product>Pourquoi ça lag</Product>
     <AssemblyTitle>Pourquoi ça lag</AssemblyTitle>
@@ -22,6 +22,7 @@
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Drawing" />
     <Reference Include="System.Management" />
+    <Reference Include="System.Web.Extensions" />
     <EmbeddedResource Include="outils\PresentMon-2.6.0-x64.exe" LogicalName="PresentMon.exe" />
     <EmbeddedResource Include="logo.png" LogicalName="DetecteurLags.logo.png" />
   </ItemGroup>

@@ -17,6 +17,7 @@ Pendant la partie, aucune mesure n'est affichée : seulement le nombre de saccad
 - Un seul fichier, `PourquoiCaLag.exe`. Rien à installer, rien à télécharger (.NET Framework 4.8 est dans Windows 10/11).
 - PresentMon 2.6.0 d'Intel (mesure image par image, licence MIT) est intégré et extrait dans `%LOCALAPPDATA%\DetecteurLags\`.
 - L'exe demande les droits administrateur (nécessaires à PresentMon et aux compteurs du processeur).
+- Mise à jour : au lancement, le logiciel regarde s'il existe une release plus récente sur GitHub. Si oui, il la propose ; en acceptant, il télécharge `PourquoiCaLag.exe`, vérifie sa taille et son empreinte SHA-256 publiée avec la release, remplace l'exe et se relance. Le dossier `sessions` (parties enregistrées) n'est pas touché. Sans connexion, rien ne s'affiche.
 - SmartScreen peut bloquer (application non signée) : « Informations complémentaires » puis « Exécuter quand même ».
 - Thème sombre, net à toutes les échelles d'affichage de Windows (100 %, 125 %, 150 %…).
 - Icône : le nom « POURQUOI ÇA LAG » est inscrit sur les tailles 96, 128 et 256 px (« Grandes » et « Très grandes icônes » de l'Explorateur). Les tailles 16 à 80 px (bureau, barre des tâches, titre de fenêtre) gardent seulement le tracé : un texte y ferait moins de 5 px de haut, illisible.

@@ -50,7 +50,7 @@ namespace DetecteurLags
         int _nbMarqueurs, _nbSaccades;
         string _infoEnr = "", _rapport, _export, _jeuEnCours = "", _touche = "F8";
 
-        public MainForm()
+        public MainForm(bool apresMaj = false)
         {
             Text = "Pourquoi ça lag";
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
@@ -151,8 +151,53 @@ namespace DetecteurLags
 
             MajPresentMon();
             Accueil();
-            Etat("Prêt.", Theme.Texte3);
+            Etat(apresMaj ? "Mis à jour : vous utilisez maintenant la version " + MiseAJour.VersionActuelle + "." : "Prêt.", apresMaj ? CVert : Theme.Texte3);
+            Shown += (s, e) => VerifierMiseAJour();
             FormClosing += (s, e) => { if (_enCours) { _arret = true; _thread?.Join(15000); } };
+        }
+
+        // ------------------------------------------------------------------ mise à jour depuis GitHub
+        // Au lancement, en arrière-plan : si une release plus récente existe, propose de l'installer (sans rien faire pendant un enregistrement)
+        void VerifierMiseAJour()
+        {
+            new Thread(() =>
+            {
+                var r = MiseAJour.Chercher();
+                if (r == null) return;
+                try { BeginInvoke((Action)(() => ProposerMiseAJour(r))); } catch { }
+            }) { IsBackground = true }.Start();
+        }
+
+        bool _majEnCours;
+        void ProposerMiseAJour(MiseAJour.Release r)
+        {
+            if (IsDisposed || _majEnCours) return;
+            if (_enCours) { Etat("Nouvelle version " + r.Version + " disponible : elle sera proposée au prochain lancement.", CBleu); return; }
+            string resume = MiseAJour.Resume(r);
+            string msg = "Une nouvelle version est disponible : " + r.Version + " (vous avez la " + MiseAJour.VersionActuelle + ")."
+                       + (resume.Length > 0 ? "\r\n\r\n" + resume : "")
+                       + "\r\n\r\nL'installer maintenant ? Le logiciel sera remplacé puis relancé. Vos parties enregistrées sont conservées.";
+            if (MessageBox.Show(this, msg, "Pourquoi ça lag : mise à jour", MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes)
+            {
+                Etat("Version " + r.Version + " disponible, pas installée. Elle sera reproposée au prochain lancement.", Theme.Texte3);
+                return;
+            }
+            _majEnCours = true;
+            btnStart.Enabled = false;
+            Etat("Téléchargement de la version " + r.Version + "…", CBleu);
+            new Thread(() =>
+            {
+                try
+                {
+                    int dernier = -1;
+                    MiseAJour.Installer(r, p => { if (p != dernier) { dernier = p; try { BeginInvoke((Action)(() => Etat("Téléchargement de la version " + r.Version + "… " + p + " %", CBleu))); } catch { } } });
+                    BeginInvoke((Action)(() => { Etat("Relance sur la version " + r.Version + "…", CVert); Close(); }));
+                }
+                catch (Exception ex)
+                {
+                    try { BeginInvoke((Action)(() => { _majEnCours = false; btnStart.Enabled = true; Etat("Mise à jour impossible : " + ex.Message, CRouge); })); } catch { }
+                }
+            }) { IsBackground = true }.Start();
         }
 
         protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Theme.TitreSombre(Handle); }
