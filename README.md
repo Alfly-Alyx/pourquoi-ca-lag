@@ -25,7 +25,10 @@ Pendant la partie, aucune mesure n'est affichée : seulement le nombre de saccad
 1. Cliquer sur **Démarrer** (avant ou après le lancement du jeu). Le jeu est détecté tout seul.
 2. Jouer au moins 10 minutes là où les lags arrivent. Appuyer sur **F8** à chaque lag ressenti (un bip confirme).
 3. Fermer le jeu ou cliquer sur **Arrêter** : le verdict s'affiche.
-- **Parties…** réaffiche le verdict d'une partie passée. **Rapport** ouvre le rapport texte détaillé.
+- **Mon setup idéal** affiche, dans un écran à part, la configuration qui fait tourner toutes vos parties enregistrées, sur tous vos jeux :
+  pour chaque pièce séparément, la valeur la plus exigeante parmi les parties, et le jeu qui l'exige. Elle se met à jour à chaque partie
+  (aussi enregistrée dans `sessions\setup-ideal.txt`).
+- **Rapport** ouvre le rapport texte détaillé.
 - **Exporter constat** enregistre le constat de la partie **où vous voulez** (fichier texte `.txt`, lisible par ChatGPT, Claude, Gemini
   ou toute autre IA, et par le Bloc-notes). Joignez-le à une conversation avec une IA : il contient toutes les mesures
   (matériel, pilotes, images, saccades, mesures pendant et hors lags, chronologie) et demande à l'IA de refaire l'analyse elle-même,
