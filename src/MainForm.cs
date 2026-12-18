@@ -91,7 +91,7 @@ namespace DetecteurLags
             var actions = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, BackColor = Theme.Surface, Padding = new Padding(0), Margin = new Padding(0), Anchor = AnchorStyles.Top | AnchorStyles.Right };
             btnRapport = BoutonAction("Rapport", "Ouvrir le rapport détaillé de la partie (toutes les mesures)", (s, e) => { try { if (_rapport != null && File.Exists(_rapport)) Process.Start("notepad.exe", "\"" + _rapport + "\""); } catch { } });
             btnExport = BoutonAction("Exporter constat", "Enregistrer où vous voulez le constat de la partie (toutes les mesures et le verdict), par exemple pour le donner à une IA qui refera l'analyse et dira si le verdict est juste", (s, e) => VerifierVerdict());
-            btnSetup = BoutonAction("Mon setup idéal", "La configuration qui fait tourner toutes vos parties, sur tous vos jeux : pour chaque pièce, la valeur la plus exigeante et le jeu qui l'exige", (s, e) => AfficherSetup());
+            btnSetup = BoutonAction("Mon setup idéal", BulleSetup, (s, e) => { if (_surSetup) Retour(); else AfficherSetup(); });
             btnRapport.Enabled = btnExport.Enabled = false;
             actions.Controls.AddRange(new Control[] { btnSetup, btnRapport, btnExport });
             entete.Controls.Add(actions);
@@ -206,6 +206,7 @@ namespace DetecteurLags
         void Remplir(params Control[] c)
         {
             _ecranAccueil = false;
+            if (_surSetup) { _surSetup = false; MajBoutonSetup(); }
             flowCartes.SuspendLayout();
             foreach (Control x in flowCartes.Controls.Cast<Control>().ToList()) if (x != bandeau) x.Dispose();
             flowCartes.Controls.Clear();
@@ -503,6 +504,7 @@ namespace DetecteurLags
 
         void AfficherResultat(Resultat res, string dossier)
         {
+            _dernier = res; _dernierDossier = dossier;
             if (res.Composants.Count > 0) AfficherDiagnostic(res);
             else { _timerAnim.Stop(); bandeau.Afficher(Humeur.Info, res.Texte.Split('\n')[0].Trim(), ""); Remplir(); }
             _rapport = null;
@@ -535,11 +537,37 @@ namespace DetecteurLags
                 sp.Lignes.Count == 0 ? "Pas encore de partie" : manque ? "Ce PC ne couvre pas encore toutes vos parties" : "Ce PC couvre toutes vos parties",
                 sp.Titre, "MON SETUP IDÉAL");
             Remplir(new TableSpecs(sp, null));
+            _surSetup = true; MajBoutonSetup();
             _rapport = File.Exists(FichierSetup) ? FichierSetup : null;
             btnRapport.Enabled = _rapport != null;
             _export = null; btnExport.Enabled = false;
             Etat("Configuration calculée sur toutes vos parties. Démarrer une partie la met à jour.", Theme.Texte3);
         }
+
+        // Quitte « Mon setup idéal » : retour au dernier verdict affiché, sinon à l'accueil
+        void Retour()
+        {
+            if (_dernier != null) AfficherResultat(_dernier, _dernierDossier);
+            else
+            {
+                Accueil();
+                _rapport = null; btnRapport.Enabled = false;
+                Etat("Prêt.", Theme.Texte3);
+            }
+        }
+
+        Resultat _dernier; string _dernierDossier;
+        bool _surSetup;
+
+        void MajBoutonSetup()
+        {
+            btnSetup.Text = _surSetup ? "← Retour" : "Mon setup idéal";
+            Theme.Bulle.SetToolTip(btnSetup, _surSetup ? "Revenir à l'écran précédent" : BulleSetup);
+            btnSetup.AjusterLargeur(16); btnSetup.Invalidate();
+            btnSetup.Parent?.Parent?.PerformLayout();
+        }
+
+        const string BulleSetup = "La configuration qui fait tourner toutes vos parties, sur tous vos jeux : pour chaque pièce, la valeur la plus exigeante et le jeu qui l'exige";
 
         string FichierSetup => Path.Combine(Sessions, "setup-ideal.txt");
 
