@@ -8,7 +8,7 @@
     <RootNamespace>DetecteurLags</RootNamespace>
     <ApplicationIcon>icone.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.11.0</Version>
+    <Version>1.12.0</Version>
     <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
     <Product>Pourquoi ça lag</Product>
     <AssemblyTitle>Pourquoi ça lag</AssemblyTitle>
